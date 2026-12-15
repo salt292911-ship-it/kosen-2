@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b4d">
+<meta name="description" content="生産者別・品種別の出荷先を検索する完全オフライン対応アプリ">
+<style>
+*{box-sizing:border-box}
+:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#1e2b25;background:#f3f6f4}
+body{margin:0}
+header{background:#176b4d;color:#fff;padding:20px max(16px,env(safe-area-inset-left)) 17px}
+.brand{font-size:1.5rem;font-weight:800;letter-spacing:.03em}
+.sub{font-size:.9rem;opacity:.9;margin-top:3px}
+main{max-width:1100px;margin:auto;padding:15px 12px 34px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:13px}
+.tab{border:2px solid #176b4d;border-radius:12px;padding:14px 7px;font-size:1rem;font-weight:750;background:#fff;color:#176b4d}
+.tab.active{background:#176b4d;color:#fff}
+.panel{background:#fff;border-radius:15px;padding:16px;box-shadow:0 2px 10px #173b2b12}
+label{display:block;font-weight:750;margin-bottom:8px}
+select{display:block;width:100%;min-height:52px;padding:11px 42px 11px 13px;border:2px solid #cbd8d0;border-radius:11px;background:#fff;color:#1e2b25;font-size:1.05rem}
+select:focus{outline:3px solid #b8dfcb;border-color:#176b4d}
+.hint{font-size:.83rem;color:#607268;margin-top:7px}
+.stats{margin-top:12px;padding:11px 12px;border-radius:10px;background:#edf6f0;color:#176b4d;font-weight:750}
+.result-head{display:flex;align-items:center;justify-content:space-between;margin:19px 2px 9px}
+.result-head h2{font-size:1.1rem;margin:0}
+.result-head span{color:#5d6e64;font-size:.9rem}
+.table-wrap{width:100%;overflow-x:auto;background:#fff;border-radius:12px;box-shadow:0 2px 9px #173b2b0c}
+table{width:100%;min-width:760px;border-collapse:collapse;font-size:.9rem}
+th,td{padding:11px 10px;text-align:left;border-bottom:1px solid #e5ece7;white-space:nowrap}
+th{position:sticky;top:0;background:#eaf3ed;color:#245b42;font-weight:800}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(even){background:#fafcfb}
+td.quantity{text-align:right;font-variant-numeric:tabular-nums}
+.empty{padding:25px 12px;text-align:center;color:#68786f;background:#fff;border-radius:12px;margin-top:9px}
+.manage{margin-top:20px;background:#fff;border-radius:13px;padding:14px}
+.manage summary{font-weight:800;font-size:1rem;cursor:pointer;padding:4px}
+.manage p{font-size:.9rem;line-height:1.65;color:#52645a}
+.file-label{display:inline-block;background:#176b4d;color:#fff;border-radius:10px;padding:12px 15px;margin:6px 0 9px}
+.manage input[type=file]{display:block;max-width:100%;font-size:.9rem;margin:4px 0 12px}
+.secondary{display:block;width:100%;padding:12px;margin-top:9px;border:1px solid #b8c9bf;border-radius:10px;background:#f7faf8;font-size:.95rem;font-weight:700;color:#245b42}
+.import-message{font-size:.88rem;color:#176b4d;margin:8px 0}
+footer{text-align:center;font-size:.78rem;color:#77857d;padding:20px 4px;line-height:1.8}
+@media(min-width:700px){main{padding:22px 20px 40px}.panel{padding:20px}th,td{padding:12px}}
+
+</style>
+<title>出荷先検索</title>
+</head>
+<body>
+<header>
+  <div class="brand">出荷先検索</div>
+  <div class="sub">生産者別・品種別 出荷データ</div>
+</header>
+<main>
+  <nav class="tabs" aria-label="検索方法">
+    <button class="tab active" type="button" data-mode="producer">生産者から検索</button>
+    <button class="tab" type="button" data-mode="variety">品種から検索</button>
+  </nav>
+  <section class="panel">
+    <label id="searchLabel" for="searchSelect">生産者Noを選択</label>
+    <select id="searchSelect">
+      <option value="">選択してください</option>
+    </select>
+    <div class="hint" id="hint">生産者Noを選ぶと自動で検索します</div>
+    <div class="stats" id="stats">データを読み込んでいます…</div>
+  </section>
+  <section>
+    <div class="result-head"><h2>検索結果</h2><span id="resultCount">0件</span></div>
+    <div class="table-wrap" role="region" aria-label="検索結果一覧" tabindex="0">
+      <table>
+        <thead><tr>
+          <th>生産者No</th><th>品種</th><th>出荷先</th><th>荷姿</th><th>規格</th><th>数量</th>
+        </tr></thead>
+        <tbody id="results"></tbody>
+      </table>
+    </div>
+    <div id="empty" class="empty" hidden>該当するデータがありません。別の項目を選択してください。</div>
+  </section>
+  <details class="manage">
+    <summary>データ更新・管理</summary>
+    <p>ExcelのデータをCSV形式で保存し、ここから読み込んでください（「CSV UTF-8」「CSV（コンマ区切り）」どちらも可）。見出しは「生産者No、出荷先、品種、荷姿、規格、数量」の6列です。読み込んだデータはこの端末に保存され、通信なしでそのまま使えます。</p>
+    <label class="file-label" for="csvFile">CSVファイルを選択</label>
+    <input id="csvFile" type="file" accept=".csv,text/csv">
+    <div id="importMessage" class="import-message" aria-live="polite"></div>
+    <button id="restore" class="secondary" type="button">初期データに戻す</button>
+    <button id="export" class="secondary" type="button">現在のデータをCSV出力</button>
+  </details>
+  <footer><span id="dataInfo"></span><br>検索・データ更新はすべて端末内で行われます。通信は不要です。</footer>
+</main>
+<script>
+window.INITIAL_DATA = [{"producer":"11220230","destination":"直売所勝沼店","variety":"サニードルチェ","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":3},{"producer":"11220230","destination":"直売所勝沼店","variety":"サニードルチェ","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":3},{"producer":"11003125","destination":"京果","variety":"豊水","package":"５ｋｇＣＴ","spec":"秀１1","quantity":1},{"producer":"11003125","destination":"京果","variety":"豊水","package":"５ｋｇＣＴ","spec":"秀１2","quantity":1},{"producer":"11003125","destination":"京果","variety":"豊水","package":"５ｋｇＣＴ","spec":"秀１5","quantity":3},{"producer":"11240100","destination":"京果","variety":"種無し巨峰","package":"５ｋｇＣＴ","spec":"秀Ｌ","quantity":5},{"producer":"11260800","destination":"京果","variety":"ロザリオ","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":2},{"producer":"11350130","destination":"京果","variety":"デラ","package":"３００ｇ×１０ＰＣ","spec":"秀Ｍ","quantity":3},{"producer":"11350032","destination":"京果","variety":"翠峰","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":10},{"producer":"11350032","destination":"京果","variety":"翠峰","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":4},{"producer":"11350032","destination":"京果","variety":"翠峰","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":4},{"producer":"11350032","destination":"京果","variety":"翠峰","package":"４５０ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":3},{"producer":"11350032","destination":"京果","variety":"翠峰","package":"５５０ｇ×１０ＰＣ","spec":"秀３Ｌ","quantity":1},{"producer":"11260050","destination":"京果","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":2},{"producer":"11260080","destination":"京果","variety":"シャインマスカット","package":"２５０ｇ×１０ＰＣ","spec":"秀Ｍ","quantity":1},{"producer":"11260080","destination":"京果","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":1},{"producer":"11260080","destination":"京果","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"11370020","destination":"京果","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":4},{"producer":"11370020","destination":"京果","variety":"シャインマスカット","package":"４５０ｇ×１０ＰＣ","spec":"秀２房","quantity":1},{"producer":"11370020","destination":"京果","variety":"シャインマスカット","package":"４００ｇ×１０ＰＣ","spec":"秀２房","quantity":2},{"producer":"11370020","destination":"京果","variety":"シャインマスカット","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":2},{"producer":"11370020","destination":"京果","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":2},{"producer":"11310250","destination":"京果","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":2},{"producer":"11310250","destination":"京果","variety":"シャインマスカット","package":"２５０ｇ×１０ＰＣ","spec":"秀Ｍ","quantity":2},{"producer":"11310250","destination":"京果","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":1},{"producer":"11340440","destination":"京果","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":3},{"producer":"11350203","destination":"京果","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":3},{"producer":"16010481","destination":"京果","variety":"シャインマスカット","package":"５００ｇ×１０ＰＣ","spec":"秀３Ｌ","quantity":5},{"producer":"11220850","destination":"京果","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"11340060","destination":"京果","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"11320010","destination":"京果","variety":"シャインマスカット","package":"４００ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"16050442","destination":"京果","variety":"シャインマスカット","package":"５００ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"11300170","destination":"京果","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":2},{"producer":"11300170","destination":"京果","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":1},{"producer":"11300170","destination":"京果","variety":"シャインマスカット","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":1},{"producer":"11300170","destination":"京果","variety":"シャインマスカット","package":"４５０ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":2},{"producer":"11300170","destination":"京果","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":12},{"producer":"11300170","destination":"京果","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":2},{"producer":"11260050","destination":"京果","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":1},{"producer":"11260080","destination":"京果","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":1},{"producer":"11220211","destination":"京果","variety":"シャインマスカット","package":"２５０ｇ×１０ＰＣ","spec":"秀Ｍ","quantity":2},{"producer":"11370020","destination":"京果","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":2},{"producer":"11340440","destination":"京果","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀１０房","quantity":1},{"producer":"16010481","destination":"京果","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":3},{"producer":"16050350","destination":"京果","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":7},{"producer":"16050350","destination":"京果","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":4},{"producer":"13160010","destination":"京果","variety":"種無しピオーネ","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"11340060","destination":"京果","variety":"種無しピオーネ","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"12150010","destination":"京果","variety":"種無しピオーネ","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":1},{"producer":"16010062","destination":"京果","variety":"種無しピオーネ","package":"３５０ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"11940090","destination":"京果","variety":"種無しピオーネ","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"11370190","destination":"京果","variety":"種無しピオーネ","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":2},{"producer":"11300020","destination":"京果","variety":"種無しピオーネ","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":2},{"producer":"11300020","destination":"京果","variety":"種無しピオーネ","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":2},{"producer":"11240100","destination":"京果","variety":"種無し巨峰","package":"５００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":7},{"producer":"11300030","destination":"京果","variety":"種無し巨峰","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":1},{"producer":"11300030","destination":"京果","variety":"種無し巨峰","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":1},{"producer":"16010481","destination":"京果","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀-","quantity":2},{"producer":"11270141","destination":"セントライ","variety":"雄宝","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":17},{"producer":"11270141","destination":"セントライ","variety":"雄宝","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":3},{"producer":"11270141","destination":"セントライ","variety":"雄宝","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":6},{"producer":"11250180","destination":"奈良大果","variety":"シャインマスカット","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":1},{"producer":"11250180","destination":"奈良大果","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":8},{"producer":"11250180","destination":"奈良大果","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":4},{"producer":"11300040","destination":"奈良大果","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":1},{"producer":"11300211","destination":"奈良大果","variety":"種無しピオーネ","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":5},{"producer":"11300211","destination":"奈良大果","variety":"種無しピオーネ","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":1},{"producer":"11300211","destination":"奈良大果","variety":"種無しピオーネ","package":"５００ｇ×１０ＰＣ","spec":"秀３Ｌ","quantity":1},{"producer":"12140070","destination":"奈良大果","variety":"シャインマスカット","package":"２５０ｇ×１０ＰＣ","spec":"秀Ｍ","quantity":3},{"producer":"12140070","destination":"奈良大果","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":1},{"producer":"12180250","destination":"全農東京Ｃ","variety":"種無しピオーネ","package":"３５０ｇ×１０ＰＣ","spec":"秀１房","quantity":1},{"producer":"12180250","destination":"全農東京Ｃ","variety":"種無しピオーネ","package":"３５０ｇ×１０ＰＣ","spec":"秀２房","quantity":1},{"producer":"12180250","destination":"全農東京Ｃ","variety":"種無しピオーネ","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":2},{"producer":"16010450","destination":"全農東京Ｃ","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":10},{"producer":"16010450","destination":"全農東京Ｃ","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":10},{"producer":"16010055","destination":"全農東京Ｃ","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":5},{"producer":"16010055","destination":"全農東京Ｃ","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":2},{"producer":"11330250","destination":"東一","variety":"クイーンニーナ","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":2},{"producer":"11330250","destination":"東一","variety":"クイーンニーナ","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":9},{"producer":"13160010","destination":"東一","variety":"バイオレットキング","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"13160010","destination":"東一","variety":"バイオレットキング","package":"５００ｇ×１０ＰＣ","spec":"秀３Ｌ","quantity":1},{"producer":"11330250","destination":"東一","variety":"クイーンニーナ","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":13},{"producer":"11340280","destination":"東一","variety":"クイーンニーナ","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":2},{"producer":"11340280","destination":"東一","variety":"クイーンニーナ","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":1},{"producer":"11340280","destination":"東一","variety":"クイーンニーナ","package":"５００ｇ×１０ＰＣ","spec":"秀３Ｌ","quantity":1},{"producer":"16050600","destination":"東一","variety":"クイーンニーナ","package":"３５０ｇ×１０ＰＣ","spec":"良L","quantity":1},{"producer":"16050600","destination":"東一","variety":"クイーンニーナ","package":"４００ｇ×１０ＰＣ","spec":"優２Ｌ","quantity":2},{"producer":"16050600","destination":"東一","variety":"クイーンニーナ","package":"４００ｇ×１０ＰＣ","spec":"良２L","quantity":2},{"producer":"16050600","destination":"東一","variety":"クイーンニーナ","package":"５ｋｇＣＴ","spec":"優３Ｌ","quantity":2},{"producer":"16050600","destination":"東一","variety":"クイーンニーナ","package":"５ｋｇＣＴ","spec":"優２Ｌ","quantity":5},{"producer":"16050600","destination":"東一","variety":"クイーンニーナ","package":"５ｋｇＣＴ","spec":"良２L","quantity":2},{"producer":"11340280","destination":"東一","variety":"クイーンニーナ","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":7},{"producer":"11340280","destination":"東一","variety":"クイーンニーナ","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":3},{"producer":"11230130","destination":"東一","variety":"種無しピオーネ","package":"４５０ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":2},{"producer":"11230130","destination":"東一","variety":"種無しピオーネ","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":1},{"producer":"11230130","destination":"東一","variety":"種無しピオーネ","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":1},{"producer":"11230130","destination":"東一","variety":"種無しピオーネ","package":"３５０ｇ×１０ＰＣ","spec":"優Ｌ","quantity":1},{"producer":"11230130","destination":"東一","variety":"種無しピオーネ","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":25},{"producer":"11230130","destination":"東一","variety":"種無しピオーネ","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":3},{"producer":"12180350","destination":"東一","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":3},{"producer":"12180350","destination":"東一","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":4},{"producer":"12180350","destination":"東一","variety":"シャインマスカット","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":1},{"producer":"16010361","destination":"東一","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":6},{"producer":"16010361","destination":"東一","variety":"シャインマスカット","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":6},{"producer":"16010361","destination":"東一","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":8},{"producer":"16010361","destination":"東一","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀２房","quantity":1},{"producer":"13160010","destination":"東一","variety":"シャインマスカット","package":"５００ｇ×１０ＰＣ","spec":"秀３Ｌ","quantity":2},{"producer":"13160010","destination":"東一","variety":"シャインマスカット","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":1},{"producer":"13160010","destination":"東一","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀８房","quantity":1},{"producer":"13160010","destination":"東一","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀９房","quantity":1},{"producer":"11220460","destination":"東一","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":2},{"producer":"11220460","destination":"東一","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":1},{"producer":"11300071","destination":"東一","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":1},{"producer":"11300071","destination":"東一","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":1},{"producer":"11220850","destination":"東一","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀１１房","quantity":1},{"producer":"12180350","destination":"東一","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":1},{"producer":"16010361","destination":"東一","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":2},{"producer":"11340220","destination":"中青","variety":"太陽","package":"1.5kgDB","spec":"秀11","quantity":40},{"producer":"11340220","destination":"中青","variety":"太陽","package":"1.5kgDB","spec":"秀12","quantity":45},{"producer":"11340220","destination":"中青","variety":"太陽","package":"1.5kgDB","spec":"秀15","quantity":12},{"producer":"13160010","destination":"中青","variety":"雄宝","package":"５００ｇ×１０ＰＣ","spec":"秀３Ｌ","quantity":2},{"producer":"13160010","destination":"中青","variety":"雄宝","package":"５ｋｇＣＴ","spec":"秀８房","quantity":2},{"producer":"12100010","destination":"中青","variety":"ブラックキング","package":"４５０ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":3},{"producer":"12100010","destination":"中青","variety":"ブラックキング","package":"５００ｇ×１０ＰＣ","spec":"秀３Ｌ","quantity":2},{"producer":"12100010","destination":"中青","variety":"ブラックキング","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"12100010","destination":"中青","variety":"ブラックキング","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":5},{"producer":"12100010","destination":"中青","variety":"ブラックキング","package":"５００ｇ×１０ＰＣ","spec":"秀３Ｌ","quantity":1},{"producer":"12100010","destination":"中青","variety":"ブラックキング","package":"５００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":2},{"producer":"12100010","destination":"中青","variety":"ブラックキング","package":"３５０ｇ×１０ＰＣ","spec":"秀１房","quantity":3},{"producer":"12100010","destination":"中青","variety":"ブラックキング","package":"３５０ｇ×１０ＰＣ","spec":"秀２房","quantity":9},{"producer":"11220230","destination":"熊谷","variety":"サニードルチェ","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":2},{"producer":"11220230","destination":"熊谷","variety":"サニードルチェ","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":2},{"producer":"12130250","destination":"熊谷","variety":"種無しピオーネ","package":"５５０ｇ×１０ＰＣ","spec":"秀３Ｌ","quantity":2},{"producer":"11220211","destination":"熊谷","variety":"種無しピオーネ","package":"２５０ｇ×１０ＰＣ","spec":"秀Ｍ","quantity":1},{"producer":"12130250","destination":"熊谷","variety":"種無しピオーネ","package":"４５０ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":4},{"producer":"12130250","destination":"熊谷","variety":"種無しピオーネ","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":8},{"producer":"11250200","destination":"熊谷","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀７房","quantity":1},{"producer":"12170180","destination":"熊谷","variety":"富士の輝","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":4},{"producer":"12190070","destination":"全農神奈川Ｃ","variety":"バイオレットキング","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":2},{"producer":"12190070","destination":"全農神奈川Ｃ","variety":"バイオレットキング","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":3},{"producer":"11300340","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"３００ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":1},{"producer":"11300340","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":4},{"producer":"11300340","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":4},{"producer":"12130080","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"秀１房","quantity":1},{"producer":"12130080","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":2},{"producer":"12100310","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"３５０ｇ×１０ＰＣ","spec":"丸秀Ｌ","quantity":2},{"producer":"12100310","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"４００ｇ×１０ＰＣ","spec":"丸秀２Ｌ","quantity":2},{"producer":"11300340","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":1},{"producer":"11300340","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":4},{"producer":"12130080","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":1},{"producer":"12130080","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":3},{"producer":"12100310","destination":"全農神奈川Ｃ","variety":"シャインマスカット","package":"５ｋｇＣＴ","spec":"丸秀１０房","quantity":1},{"producer":"11220230","destination":"東京シティ","variety":"サニードルチェ","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":1},{"producer":"11220230","destination":"東京シティ","variety":"サニードルチェ","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":2},{"producer":"12130141","destination":"東京シティ","variety":"ベリーＡ","package":"３００ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":24},{"producer":"12130141","destination":"東京シティ","variety":"ベリーＡ","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":24},{"producer":"11330250","destination":"岐阜中央","variety":"クイーンニーナ","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":6},{"producer":"11330250","destination":"岐阜中央","variety":"クイーンニーナ","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":7},{"producer":"11300030","destination":"岐阜中央","variety":"黄金桃","package":"５ｋｇＣＴ","spec":"秀１３","quantity":1},{"producer":"11300030","destination":"岐阜中央","variety":"黄金桃","package":"５ｋｇＣＴ","spec":"秀１５","quantity":3},{"producer":"11300030","destination":"岐阜中央","variety":"黄金桃","package":"５ｋｇＣＴ","spec":"秀１６","quantity":4},{"producer":"11300030","destination":"岐阜中央","variety":"黄金桃","package":"５ｋｇＣＴ","spec":"秀１８","quantity":3},{"producer":"11300030","destination":"岐阜中央","variety":"黄金桃","package":"５ｋｇＣＴ","spec":"秀２０","quantity":2},{"producer":"11300030","destination":"岐阜中央","variety":"黄金桃","package":"５ｋｇＣＴ","spec":"秀２５","quantity":1},{"producer":"14140116","destination":"岐阜中央","variety":"露地ぶどう()","package":"４５０ｇ×１０ＰＣ","spec":"秀３Ｌ","quantity":1},{"producer":"14140116","destination":"岐阜中央","variety":"露地ぶどう()","package":"４５０ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":2},{"producer":"14140116","destination":"岐阜中央","variety":"露地ぶどう()","package":"３５０ｇ×１０ＰＣ","spec":"秀１房","quantity":1},{"producer":"12100010","destination":"岐阜中央","variety":"種無し巨峰","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":1},{"producer":"16050123","destination":"岐阜中央","variety":"種無し巨峰","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"11330300","destination":"岐阜中央","variety":"種無し巨峰","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":4},{"producer":"11260060","destination":"岐阜中央","variety":"種無し巨峰","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":9},{"producer":"12180280","destination":"岐阜中央","variety":"種無し巨峰","package":"３００ｇ×１０ＰＣ","spec":"秀Ｍ","quantity":2},{"producer":"12130031","destination":"岐阜中央","variety":"種無し巨峰","package":"３５０ｇ×１０ＰＣ","spec":"秀-","quantity":3},{"producer":"11300030","destination":"岐阜中央","variety":"種無し巨峰","package":"３５０ｇ×１０ＰＣ","spec":"秀Ｌ","quantity":1},{"producer":"11300030","destination":"岐阜中央","variety":"種無し巨峰","package":"４００ｇ×１０ＰＣ","spec":"秀２Ｌ","quantity":1},{"producer":"12110010","destination":"岐阜中央","variety":"種無し巨峰","package":"３００ｇ×１０ＰＣ","spec":"秀-","quantity":1},{"producer":"11280060","destination":"岐阜中央","variety":"種無し巨峰","package":"５ｋｇＣＴ","spec":"秀３Ｌ","quantity":4},{"producer":"11280060","destination":"岐阜中央","variety":"種無し巨峰","package":"５ｋｇＣＴ","spec":"秀２Ｌ","quantity":7}];
+
+</script>
+<script>
+let initialData = [];
+let data = [];
+let mode = "producer";
+const $ = id => document.getElementById(id);
+const norm = v => String(v ?? "").normalize("NFKC").trim().toLowerCase();
+
+function start() {
+  initialData = Array.isArray(window.INITIAL_DATA) ? window.INITIAL_DATA : [];
+  try {
+    const saved = localStorage.getItem("shippingData");
+    data = saved ? JSON.parse(saved) : initialData;
+  } catch (error) {
+    data = initialData;
+  }
+  if (!Array.isArray(data)) data = initialData;
+  updateInfo();
+  fillOptions();
+  render();
+}
+
+function updateInfo() {
+  $("dataInfo").textContent = `登録データ：${data.length}件`;
+}
+
+function uniqueValues(key) {
+  return [...new Set(data.map(row => String(row[key] ?? "").trim()).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "ja", { numeric: true }));
+}
+
+function fillOptions() {
+  const select = $("searchSelect");
+  const key = mode === "producer" ? "producer" : "variety";
+  const values = uniqueValues(key);
+  select.innerHTML = '<option value="">選択してください</option>' +
+    values.map(value => `<option value="${esc(value)}">${esc(value)}</option>`).join("");
+}
+
+document.querySelectorAll(".tab").forEach(button => {
+  button.addEventListener("click", () => {
+    mode = button.dataset.mode;
+    document.querySelectorAll(".tab").forEach(tab => tab.classList.toggle("active", tab === button));
+    $("searchLabel").textContent = mode === "producer" ? "生産者Noを選択" : "品種名を選択";
+    $("hint").textContent = mode === "producer"
+      ? "生産者Noを選ぶと自動で検索します"
+      : "品種名を選ぶと自動で検索します";
+    fillOptions();
+    render();
+  });
+});
+
+$("searchSelect").addEventListener("change", render);
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
+}
+
+function render() {
+  const selected = $("searchSelect").value;
+  const key = mode === "producer" ? "producer" : "variety";
+  const filtered = selected ? data.filter(row => String(row[key] ?? "") === selected) : [];
+  $("resultCount").textContent = `${filtered.length}件`;
+  const total = filtered.reduce((sum, row) => sum + (Number(String(row.quantity).replace(/,/g, "")) || 0), 0);
+  $("stats").textContent = selected
+    ? `該当 ${filtered.length}件　／　数量合計 ${total.toLocaleString("ja-JP")}`
+    : `登録データ ${data.length}件　／　項目を選択してください`;
+  $("results").innerHTML = filtered.map(row => `<tr>
+    <td>${esc(row.producer)}</td>
+    <td>${esc(row.variety)}</td>
+    <td>${esc(row.destination)}</td>
+    <td>${esc(row.package)}</td>
+    <td>${esc(row.spec)}</td>
+    <td class="quantity">${esc(row.quantity)}</td>
+  </tr>`).join("");
+  $("empty").hidden = filtered.length !== 0 || !selected;
+}
+
+async function readCsvText(file) {
+  const buf = await file.arrayBuffer();
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch (error) { return new TextDecoder("shift_jis").decode(buf); }
+}
+
+function parseCSV(text) {
+  const rows = [];
+  let row = [], field = "", quoted = false;
+  text = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i], next = text[i + 1];
+    if (char === '"' && quoted && next === '"') { field += '"'; i++; }
+    else if (char === '"') quoted = !quoted;
+    else if (char === "," && !quoted) { row.push(field); field = ""; }
+    else if ((char === "\n" || char === "\r") && !quoted) {
+      if (char === "\r" && next === "\n") i++;
+      row.push(field);
+      if (row.some(value => value.trim())) rows.push(row);
+      row = []; field = "";
+    } else field += char;
+  }
+  row.push(field);
+  if (row.some(value => value.trim())) rows.push(row);
+  return rows;
+}
+
+$("csvFile").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    const rows = parseCSV(await readCsvText(file));
+    if (!rows.length) throw new Error("CSVにデータがありません。");
+    const header = rows.shift().map(value => value.trim().replace(/^\uFEFF/, ""));
+    const columns = [
+      ["生産者No", "producer"], ["出荷先", "destination"], ["品種", "variety"],
+      ["荷姿", "package"], ["規格", "spec"], ["数量", "quantity"]
+    ];
+    const indexes = columns.map(([label]) => header.indexOf(label));
+    if (indexes.some(index => index < 0)) {
+      throw new Error("見出しに「生産者No・出荷先・品種・荷姿・規格・数量」の6列が必要です。");
+    }
+    const next = rows.map(row => Object.fromEntries(columns.map(([, key], i) => [key, row[indexes[i]] ?? ""])))
+      .filter(row => Object.values(row).some(value => String(value).trim()));
+    if (!next.length) throw new Error("データ行が見つかりません。");
+    data = next;
+    localStorage.setItem("shippingData", JSON.stringify(data));
+    updateInfo(); fillOptions(); render();
+    $("importMessage").textContent = `${data.length}件を取り込み、この端末に保存しました。`;
+  } catch (error) {
+    $("importMessage").textContent = `読み込みできません：${error.message}`;
+  }
+  event.target.value = "";
+});
+
+$("restore").addEventListener("click", () => {
+  if (confirm("最初に登録されていたデータに戻しますか？")) {
+    data = initialData;
+    localStorage.removeItem("shippingData");
+    updateInfo(); fillOptions(); render();
+    $("importMessage").textContent = "初期データに戻しました。";
+  }
+});
+
+$("export").addEventListener("click", async () => {
+  const header = ["生産者No", "出荷先", "品種", "荷姿", "規格", "数量"];
+  const rows = [header, ...data.map(row => [row.producer, row.destination, row.variety, row.package, row.spec, row.quantity])];
+  const csv = "\uFEFF" + rows.map(row => row.map(value => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const cap = window.Capacitor;
+  if (cap && cap.isNativePlatform && cap.isNativePlatform()) {
+    try {
+      const { Filesystem, Share } = cap.Plugins;
+      const file = await Filesystem.writeFile({ path: "shipping-data.csv", data: csv, directory: "CACHE", encoding: "utf8" });
+      await Share.share({ title: "出荷データ", url: file.uri });
+    } catch (error) {
+      $("importMessage").textContent = `出力できません：${error.message || error}`;
+    }
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  anchor.href = url; anchor.download = "出荷データ.csv"; anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+start();
+
+</script>
+</body>
+</html>

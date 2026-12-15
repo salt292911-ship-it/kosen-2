@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#176b4d">
+<meta name="description" content="生産者別・品種別の出荷先を検索する完全オフライン対応アプリ">
+<link rel="stylesheet" href="style.css">
+<title>出荷先検索</title>
+</head>
+<body>
+<header>
+  <div class="brand">出荷先検索</div>
+  <div class="sub">生産者別・品種別 出荷データ</div>
+</header>
+<main>
+  <nav class="tabs" aria-label="検索方法">
+    <button class="tab active" type="button" data-mode="producer">生産者から検索</button>
+    <button class="tab" type="button" data-mode="variety">品種から検索</button>
+  </nav>
+  <section class="panel">
+    <label id="searchLabel" for="searchSelect">生産者Noを選択</label>
+    <select id="searchSelect">
+      <option value="">選択してください</option>
+    </select>
+    <div class="hint" id="hint">生産者Noを選ぶと自動で検索します</div>
+    <div class="stats" id="stats">データを読み込んでいます…</div>
+  </section>
+  <section>
+    <div class="result-head"><h2>検索結果</h2><span id="resultCount">0件</span></div>
+    <div class="table-wrap" role="region" aria-label="検索結果一覧" tabindex="0">
+      <table>
+        <thead><tr>
+          <th>生産者No</th><th>品種</th><th>出荷先</th><th>荷姿</th><th>規格</th><th>数量</th>
+        </tr></thead>
+        <tbody id="results"></tbody>
+      </table>
+    </div>
+    <div id="empty" class="empty" hidden>該当するデータがありません。別の項目を選択してください。</div>
+  </section>
+  <details class="manage">
+    <summary>データ更新・管理</summary>
+    <p>ExcelのデータをCSV形式で保存し、ここから読み込んでください（「CSV UTF-8」「CSV（コンマ区切り）」どちらも可）。見出しは「生産者No、出荷先、品種、荷姿、規格、数量」の6列です。読み込んだデータはこの端末に保存され、通信なしでそのまま使えます。</p>
+    <label class="file-label" for="csvFile">CSVファイルを選択</label>
+    <input id="csvFile" type="file" accept=".csv,text/csv">
+    <div id="importMessage" class="import-message" aria-live="polite"></div>
+    <button id="restore" class="secondary" type="button">初期データに戻す</button>
+    <button id="export" class="secondary" type="button">現在のデータをCSV出力</button>
+  </details>
+  <footer><span id="dataInfo"></span><br>検索・データ更新はすべて端末内で行われます。通信は不要です。</footer>
+</main>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

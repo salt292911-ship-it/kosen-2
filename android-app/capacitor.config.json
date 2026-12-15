@@ -1,0 +1,6 @@
+{
+  "appId": "jp.shukka.kensaku",
+  "appName": "出荷先検索",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}
